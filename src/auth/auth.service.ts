@@ -34,7 +34,12 @@ export class AuthService {
     };
     return {
       accessToken: this.jwtService.sign(payload),
-      role: user.role
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName || user.full_name, 
+        role: user.role,
+      }
     };
   }
 

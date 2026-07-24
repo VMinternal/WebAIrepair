@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Symptom } from 'src/modules/symptoms/entities/symptom.entity';
 import { Device } from 'src/modules/devices/entities/device.entity';
-import { Part } from 'src/modules/parts/part.entity';
+import { Part } from 'src/modules/parts/entities/part.entity';
 
 @Entity({name: 'issues'})
 export class Issue {

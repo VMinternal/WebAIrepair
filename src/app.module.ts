@@ -13,7 +13,7 @@ import { PostsModule } from './modules/posts/posts.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { Issue } from './modules/issues/entities/issue.entity';
 import { Device } from './modules/devices/entities/device.entity';
-import { Part } from './modules/parts/part.entity';
+import { Part } from './modules/parts/entities/part.entity';
 import { Symptom } from './modules/symptoms/entities/symptom.entity';
 import { User } from './modules/users/entities/user.entity';
 import { Appointment } from './modules/appointments/entities/appointment.entity';

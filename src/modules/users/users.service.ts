@@ -1,8 +1,9 @@
-import { ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
+import { UserRole } from '../../common/enums/role.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -15,7 +16,7 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<Omit<User, 'passwordHash'>> {
-    const { password, email, name } = createUserDto;
+    const { password, email, fullname, name, role, isActive } = createUserDto;
 
     // Encrypt your password using Salt Round = 10 (a secure encryption standard).
     const salt = await bcrypt.genSalt(10);
@@ -25,7 +26,9 @@ export class UsersService {
     const newUser = this.userRepository.create({
       email: email.toLowerCase().trim(), // Standardize emails to lowercase.
       passwordHash: hashedPassword,
-      fullname: name || (createUserDto as any).fullname,
+      fullname: fullname || name,
+      role: role || UserRole.USER,
+      isActive: isActive !== undefined ? isActive : true,
     });
 
     try {
@@ -43,20 +46,23 @@ export class UsersService {
     }
   }
 
-  async findAll(): Promise<User[]> {
+ async findAll(): Promise<User[]> {
     return await this.userRepository.find({
-      select: ['id', 'email', 'fullname', 'role', 'createdAt'], 
+      select: ['id', 'email', 'fullname', 'role', 'isActive', 'createdAt', 'updatedAt'],
+      order: { createdAt: 'DESC' },
     });
   }
 
  async findOne(id: string): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id },
-      select: ['id', 'email', 'fullname', 'role', 'createdAt'], 
+      select: ['id', 'email', 'fullname', 'role', 'isActive', 'createdAt', 'updatedAt'],
     });
+
     if (!user) {
-      throw new NotFoundException(`No member with ID found: ${id}`);
+      throw new NotFoundException(`No members with ID found: ${id}`);
     }
+
     return user;
   }
 
@@ -67,8 +73,14 @@ export class UsersService {
     });
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto): Promise<Omit<User, 'passwordHash'>> {
+  async update(id: string, updateUserDto: UpdateUserDto, currentAdminId?: string): Promise<Omit<User, 'passwordHash'>> {
+   
+    if (currentAdminId && id === currentAdminId) {
+      throw new BadGatewayException('You cannot delete or demote yourself!');
+    }
+
     const user = await this.userRepository.findOneBy({ id });
+    
     if (!user) throw new NotFoundException('No members were found to update.');
 
     const { password, ...rest } = updateUserDto;
@@ -83,7 +95,12 @@ export class UsersService {
     return result;
   }
 
-  async remove(id: string): Promise<{ message: string }> {
+  async remove(id: string, currentAdminId?: string): Promise<{ message: string }> {
+    
+    if (currentAdminId && id === currentAdminId) {
+    throw new BadGatewayException('You cannot delete your own account!');
+  }
+
     const user = await this.userRepository.findOneBy({ id });
     if (!user) throw new NotFoundException('No member found to delete.');
     

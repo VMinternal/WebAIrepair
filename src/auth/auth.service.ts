@@ -17,6 +17,9 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Incorrect username or password!');
     }
+    if (!user.isActive) { 
+    throw new UnauthorizedException('Your account has been locked. Please contact the Admin!');
+    }
     const isMatch = await bcrypt.compare(pass, user.passwordHash);
     if (!isMatch) {
       throw new UnauthorizedException('Incorrect username or password!');

@@ -1,4 +1,6 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional, IsIn } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional, IsIn, IsBoolean, } from 'class-validator';
+import { UserRole } from 'src/common/enums/role.enum';
 
 export class CreateUserDto {
   @IsEmail({}, { message: 'The email is not in the correct format!' })
@@ -11,11 +13,20 @@ export class CreateUserDto {
   password: string; 
 
   @IsString()
-  @IsNotEmpty({ message: 'The username cannot be blank!' })
+  @IsOptional()
+  fullname?: string;
+
+  @IsString()
+  @IsOptional()
   name: string;
 
   @IsString()
   @IsOptional()
-  @IsIn(['admin', 'tech', 'user'], { message: 'The role can only be held by an admin or a tech expert!' })
-  role?: string; 
+  @Transform(({ value }) => (typeof value === 'string' ? value.toLowerCase() : value))
+  @IsIn(['admin', 'technician', 'user'], { message: 'Invalid role!' })
+  role?: UserRole; 
+
+  @IsBoolean({ message: '`isActive` must be of type boolean (true/false)!' })
+  @IsOptional()
+  isActive?: boolean;
 }

@@ -46,12 +46,59 @@ export class UsersService {
     }
   }
 
- async findAll(): Promise<User[]> {
-    return await this.userRepository.find({
-      select: ['id', 'email', 'fullname', 'role', 'isActive', 'createdAt', 'updatedAt'],
-      order: { createdAt: 'DESC' },
-    });
+ async findAll(
+  role?: UserRole,
+  search?: string,
+  page: number = 1,
+  limit: number = 10,
+) {
+  const skip = (page - 1) * limit;
+
+  const queryBuilder = this.userRepository
+    .createQueryBuilder('user')
+    // Select only secure fields and hide passwords/hash.
+    .select([
+      'user.id',
+      'user.email',
+      'user.fullname',
+      'user.role',
+      'user.isActive',
+      'user.createdAt',
+      'user.updatedAt',
+    ])
+    .orderBy('user.createdAt', 'DESC');
+    
+
+  // Filter by Job Title (ADMIN, TECHNICIAN, etc.) if uploading.
+  if (role) {
+    queryBuilder.andWhere('user.role = :role', { role });
   }
+
+  // Search by Email or Full Name (case-insensitive)
+  if (search) {
+    queryBuilder.andWhere(
+      '(user.fullname ILIKE :search OR user.email ILIKE :search)',
+      { search: `%${search}%` },
+    );
+  }
+
+  // Run a query to get a list plus the total number of records.
+  const [data, total] = await queryBuilder
+    .skip(skip)
+    .take(limit)
+    .getManyAndCount();
+
+  return {
+    data,
+    meta: {
+      totalItems: total,
+      itemCount: data.length,
+      itemsPerPage: limit,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+    },
+  };
+}
 
  async findOne(id: string): Promise<User> {
     const user = await this.userRepository.findOne({

@@ -31,7 +31,7 @@ export class IssuesController {
   @Get('search-ai')
   searchAi(@Query('query') query: string) {
     if (!query || query.trim() === '') {
-      throw new BadGatewayException('Từ khóa tìm kiếm (query) không được để trống');
+      throw new BadGatewayException('The search query cannot be left blank.');
     }
     return this.issuesService.searchAi(query);
   }

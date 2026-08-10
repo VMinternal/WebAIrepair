@@ -53,8 +53,8 @@ export class UsersController {
   @Delete(':id')
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') currentAdminId: string,
+    @CurrentUser('id') currentUser: User,
   ) {
-    return await this.usersService.remove(id, currentAdminId);
+    return this.usersService.remove(id, currentUser);
   }
 }

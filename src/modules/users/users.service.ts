@@ -1,4 +1,4 @@
-import { BadGatewayException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -142,16 +142,17 @@ export class UsersService {
     return result;
   }
 
-  async remove(id: string, currentAdminId?: string): Promise<{ message: string }> {
-    
-    if (currentAdminId && id === currentAdminId) {
-    throw new BadGatewayException('You cannot delete your own account!');
+  async remove(id: string, currentUser: User): Promise<{ message: string }> {
+   if (id === currentUser.id) {
+    throw new BadRequestException('You cannot delete your own account yourself.');
   }
 
-    const user = await this.userRepository.findOneBy({ id });
-    if (!user) throw new NotFoundException('No member found to delete.');
-    
-    await this.userRepository.remove(user);
-    return { message: 'Member removal successful.' };
+  const targetUser = await this.userRepository.findOne({ where: { id } });
+  if (targetUser?.role === UserRole.ADMIN) {
+    throw new ForbiddenException('Cannot delete the Administrator account.');
+  }
+
+    await this.userRepository.delete(id);
+    return { message: 'User successfully deleted.' };
   }
 }

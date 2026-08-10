@@ -219,7 +219,7 @@ export class IssuesService {
    */
   async remove(id: string): Promise<{ message: string }> {
     const issue = await this.findOne(id);
-    await this.issuesRepository.remove(issue);
+    await this.issuesRepository.softDelete(id);
     return { message: 'The issue has been successfully resolved.' };
   }
 }

@@ -11,6 +11,7 @@ import {
   JoinTable,
   BeforeInsert,
   BeforeUpdate,
+  DeleteDateColumn,
 } from 'typeorm';
 import { Symptom } from 'src/modules/symptoms/entities/symptom.entity';
 import { Device } from 'src/modules/devices/entities/device.entity';
@@ -61,6 +62,9 @@ export class Issue {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   updatedAt: Date;
+
+  @DeleteDateColumn() // TypeORM will automatically handle soft deletes.
+  deletedAt?: Date;
 
 
   @OneToMany(() => Symptom, (symptom) => symptom.issue)

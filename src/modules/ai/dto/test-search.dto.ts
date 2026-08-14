@@ -1,7 +1,7 @@
 import { IsString, IsNotEmpty, IsOptional, IsNumber, Min, Max } from 'class-validator';
 
 export class TestSearchDto {
-  @IsString()
+  @IsString({ message: 'queryText must be a string' })
   @IsNotEmpty({ message: 'The search content cannot be left blank.' })
   queryText!: string;
 

@@ -117,39 +117,41 @@ export class AiService implements OnModuleInit {
 }
   
     //Diagnostic test using Cosine Similarity
-  async testSearch(queryText: string, topK: number = 5, minSimilarity: number = 0.5) {
-    const queryVector = await this.generateEmbedding(queryText, true);
-    const vectorString = `[${queryVector.join(',')}]`;
+    async testSearch(queryText: string, topK: number = 5, minSimilarity: number = 0.5) {
 
-    // Join `symptoms` with `vectors` and retrieve additional information from the original issue if necessary.
-    const results = await this.dataSource.query(
-      `
-      SELECT 
-        s.id AS symptom_id, 
-        s.content AS symptom_description,
-        s.issue_id AS issue_id,
-        i.title AS issue_title,
-        1 - (v.embedding <=> $1::vector) AS similarity
-      FROM symptoms s
-      INNER JOIN vectors v ON v.symptom_id = s.id
-      LEFT JOIN issues i ON i.id = s.issue_id
-      WHERE 1 - (v.embedding <=> $1::vector) >= $2
-      ORDER BY similarity DESC
-      LIMIT $3
-      `,
-      [vectorString, minSimilarity, topK]
-    );
+        const normalizedMinSimilarity = minSimilarity > 1 ? minSimilarity / 100 : minSimilarity;
 
-    return {
-      queryText,
-      resultCount: results.length,
-      matches: results.map((r: any) => ({
-        symptomId: r.symptom_id,
-        description: r.symptom_description,
-        issueId: r.issue_id,
-        issueTitle: r.issue_title,
-        similarity: parseFloat((r.similarity * 100).toFixed(2)),
-      })),
-    };
-  }
+        const queryVector = await this.generateEmbedding(queryText, true);
+        const vectorString = `[${queryVector.join(',')}]`;
+
+        const results = await this.dataSource.query(
+          `
+          SELECT 
+            s.id AS symptom_id, 
+            s.content AS symptom_description,
+            s.issue_id AS issue_id,
+            i.title AS issue_title,
+            1 - (v.embedding <=> $1::vector) AS similarity
+          FROM symptoms s
+          INNER JOIN vectors v ON v.symptom_id = s.id
+          LEFT JOIN issues i ON i.id = s.issue_id
+          WHERE 1 - (v.embedding <=> $1::vector) >= $2
+          ORDER BY similarity DESC
+          LIMIT $3
+          `,
+          [vectorString, normalizedMinSimilarity, topK] 
+        );
+
+        return {
+          queryText,
+          resultCount: results.length,
+          matches: results.map((r: any) => ({
+            symptomId: r.symptom_id,
+            description: r.symptom_description,
+            issueId: r.issue_id,
+            issueTitle: r.issue_title,
+            similarity: parseFloat((r.similarity * 100).toFixed(2)),
+          })),
+        };
+      }
 }

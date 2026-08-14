@@ -22,6 +22,7 @@ import { Tag } from './modules/posts/entities/tag.entity';
 import { Vector } from './modules/symptoms/entities/vector.entity';
 import { AuthModule } from './auth/auth.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { AiModule } from './modules/ai/ai.module';
 
 
 
@@ -68,6 +69,8 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
     AppointmentsModule,
 
     PostsModule,
+
+    AiModule,
 
   ],
 

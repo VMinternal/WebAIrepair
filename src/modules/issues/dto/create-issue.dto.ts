@@ -21,6 +21,10 @@ export class CreateIssueDto {
   @IsNotEmpty({ message: 'Device ID cannot be left blank.' })
   deviceId: string;
 
+  @IsOptional()
+  @IsString({ message: 'Symptoms must be a string.' }) 
+  symptoms?: string;
+
   // List of IDs of related replacement parts
   @IsArray()
   @IsUUID('4', { each: true, message: 'Each partId must be a valid UUID.' })

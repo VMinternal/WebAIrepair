@@ -6,12 +6,17 @@ import { UpdateIssueDto } from './dto/update-issue.dto';
 import { Issue } from './entities/issue.entity';
 import { Part } from '../parts/entities/part.entity'; 
 import { AiService } from '../ai/ai.service';
+import { Symptom } from '../symptoms/entities/symptom.entity';
 
 @Injectable()
 export class IssuesService {
   constructor(
     @InjectRepository(Issue)
     private readonly issuesRepository: Repository<Issue>,
+
+    @InjectRepository(Symptom) 
+    private readonly symptomRepository: Repository<Symptom>,
+
     @InjectRepository(Part)
     private readonly partRepository: Repository<Part>,
     private readonly aiService: AiService,
@@ -21,24 +26,38 @@ export class IssuesService {
    * Create a new problem (Automatically generate AI Vector + link replacement parts)
    */
   async create(createIssueDto: CreateIssueDto, userId?: string): Promise<Issue> {
-    const { partIds, ...issueData } = createIssueDto;
+    const { partIds, symptoms, ...issueData } = createIssueDto;
 
-    // Generate vector embeddings from the incident title and description.
-    const textToEmbed = `${issueData.title} ${issueData.description || ''}`;
+    // Add symptoms to textToEmbed so AI can diagnose accurately
+    const textToEmbed = `${issueData.title} ${issueData.description || ''} ${symptoms || ''}`.trim();
     const vector = await this.aiService.generateEmbedding(textToEmbed, true);
 
+    // Create a basic Issue instance
     const newIssue = this.issuesRepository.create({
       ...issueData,
       embedding: vector,
       createdBy: userId,
     });
 
-    // If the user passes an array of replacement parts (partIds)
+    // SYMPTOM PROCESSING: Split the string and create a Symptom entity.
+    if (symptoms && symptoms.trim().length > 0) {
+      const symptomList = symptoms
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      newIssue.symptoms = symptomList.map((content) =>
+        this.symptomRepository.create({ content }),
+      );
+    }
+
+    // Assign the Parts list
     if (partIds && partIds.length > 0) {
       const parts = await this.partRepository.findBy({ id: In(partIds) });
       newIssue.parts = parts;
     }
 
+    // Save to the database
     return await this.issuesRepository.save(newIssue);
   }
 
@@ -52,6 +71,7 @@ export class IssuesService {
       .createQueryBuilder('issue')
       .leftJoinAndSelect('issue.device', 'device')
       .leftJoinAndSelect('issue.parts', 'parts')
+      .leftJoinAndSelect('issue.symptoms', 'symptoms') 
       .orderBy('issue.createdAt', 'DESC');
 
     if (deviceId) {
@@ -81,7 +101,7 @@ export class IssuesService {
   async findOne(id: string): Promise<Issue> {
     const issue = await this.issuesRepository.findOne({
       where: { id },
-      relations: ['device', 'parts'],
+      relations: ['device', 'parts', 'symptoms'],
     });
 
     if (!issue) {
@@ -182,27 +202,54 @@ export class IssuesService {
    */
   async update(id: string, updateIssueDto: UpdateIssueDto): Promise<Issue> {
     const issue = await this.findOne(id);
-    const { partIds, ...issueData } = updateIssueDto;
-   
-    //Assign basic information first.
+    const { partIds, symptoms, ...issueData } = updateIssueDto;
+
+    // Assign basic information
     Object.assign(issue, issueData);
 
-    // If the title or description changes, proceed to recreate the new vector embedding.
+    // Handle updates to the SYMPTOMS array (One-to-Many relationship table)
+    if (symptoms !== undefined) {
+      // Delete all existing symptoms of this issue from the database.
+      await this.symptomRepository.delete({ issue: { id } });
+
+      if (symptoms && symptoms.trim().length > 0) {
+        // Split a string into an array by commas.
+        const symptomList = symptoms
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        // Create new Symptom entities
+        issue.symptoms = symptomList.map((content) =>
+          this.symptomRepository.create({
+            content, 
+            issue: { id },
+          }),
+        );
+      } else {
+        issue.symptoms = [];
+      }
+    }
+
+    // 3. Re-generate Vector Embedding nếu Title, Description HOẶC Symptoms thay đổi
+    const isSymptomsChanged = symptoms !== undefined;
     if (
       (issueData.title && issueData.title !== issue.title) ||
-      (issueData.description !== undefined && issueData.description !== issue.description)
+      (issueData.description !== undefined && issueData.description !== issue.description) ||
+      isSymptomsChanged
     ) {
       const updatedTitle = issueData.title ?? issue.title;
       const updatedDesc = issueData.description ?? issue.description;
-      const textToEmbed = `${updatedTitle} ${updatedDesc || ''}`;
+      const updatedSymptoms = symptoms ?? (issue.symptoms?.map(s => s.content).join(', ') || '');
+
+      // Integrating symptoms into a vector enables more accurate AI diagnosis.
+      const textToEmbed = `${updatedTitle} ${updatedDesc || ''} ${updatedSymptoms}`.trim();
 
       const vector = await this.aiService.generateEmbedding(textToEmbed, true);
       issue.embedding = `[${vector.join(',')}]` as any;
     }
 
-    
-
-    // Update the component list if the client sends partIDs.
+    // Update the PARTS array
     if (partIds !== undefined) {
       if (partIds.length > 0) {
         issue.parts = await this.partRepository.findBy({ id: In(partIds) });
@@ -211,6 +258,7 @@ export class IssuesService {
       }
     }
 
+    // Save data
     return await this.issuesRepository.save(issue);
   }
 

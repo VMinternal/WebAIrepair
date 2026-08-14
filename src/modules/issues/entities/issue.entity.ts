@@ -67,7 +67,10 @@ export class Issue {
   deletedAt?: Date;
 
 
-  @OneToMany(() => Symptom, (symptom) => symptom.issue)
+  @OneToMany(() => Symptom, (symptom) => symptom.issue, {
+  cascade: true, 
+  onDelete: 'CASCADE', 
+  })
   symptoms: Symptom[];
 
   // N-N relationship with replacement parts (Issue_parts intermediate table)

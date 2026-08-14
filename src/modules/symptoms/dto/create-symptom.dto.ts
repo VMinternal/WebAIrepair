@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsUUID, Length } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class CreateSymptomDto {
@@ -11,4 +11,8 @@ export class CreateSymptomDto {
   @IsNotEmpty({ message: 'The device ID must not be left blank.' })
   @IsUUID('4', { message: 'The device ID must be in valid UUID format.' })
   deviceId!: string;
+
+  @IsNotEmpty({ message: 'The issue ID must not be left blank.' })
+  @IsUUID('4', { message: 'The issue ID must be in valid UUID format.' })
+  issueId!: string;
 }

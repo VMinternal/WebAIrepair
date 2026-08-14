@@ -1,5 +1,5 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, Length } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 
 export class SearchSymptomDto {
  @IsNotEmpty({ message: 'The search field cannot be left blank.' })
@@ -12,6 +12,22 @@ export class SearchSymptomDto {
   @IsOptional()
   @IsUUID('4', { message: 'The device ID must be in valid UUID format.' })
   deviceId?: string;
+
+  //The TopK slider on the UI Playground (default range: 1–20)
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'topK must be a number.' })
+  @Min(1)
+  @Max(20)
+  topK?: number;
+
+  //The threshold corresponds to the Similarity threshold slider (ranging from 0.0 to 1.0).
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'threshold must be a number.' })
+  @Min(0)
+  @Max(1)
+  threshold?: number;
 
   // Add a warrantyPeriod field to dynamically filter by warranty period.
   @IsOptional()

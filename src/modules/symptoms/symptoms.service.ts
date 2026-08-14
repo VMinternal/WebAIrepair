@@ -1,4 +1,4 @@
-import { BadGatewayException, ConflictException, HttpException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, HttpException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -22,28 +22,38 @@ export class SymptomsService {
     private readonly dataSource: DataSource,
   ){}
 
-async createAdvancedSymptom(dto: CreateSymptomDto) {
+  async createAdvancedSymptom(dto: CreateSymptomDto) {
+  if (!dto.deviceId) {
+    throw new BadRequestException('The deviceId is required and cannot be left blank!');
+  }
+
+  // Create the vector first
+  const EXPECTED_DIMENSION = 768;
+  const embeddingVector = await this.aiService.generateEmbedding(`passage: ${dto.name}`);
+
+  if (!embeddingVector || !Array.isArray(embeddingVector) || embeddingVector.length !== EXPECTED_DIMENSION) {
+    throw new InternalServerErrorException(
+      `AI model vector mismatch or generation failed. Expected ${EXPECTED_DIMENSION} dimensions.`
+    );
+  }
+
+  const vectorString = `[${embeddingVector.join(',')}]`;
+
+  // STARTING THE TRANSACTION DATABASE
   const queryRunner = this.dataSource.createQueryRunner();
   await queryRunner.connect();
   await queryRunner.startTransaction();
 
   try {
-    if (!dto.deviceId) {
-    throw new BadGatewayException('The deviceId is required and cannot be left blank!');
-    }
-    //  Find the current problem with this device in the database first, based on the device ID from the DTO.
     const matchedIssue = await queryRunner.manager.findOne(Issue, { 
-      where: { device: { id: dto.deviceId } } 
+      where: { device: { id: dto.issueId } } 
     });
 
-    // If no problem is found, cancel the transaction and report the error to the client immediately.
     if (!matchedIssue) {
-      throw new NotFoundException(
-        `No issues were found associated with device ID: ${dto.deviceId}`
-      );
+      throw new NotFoundException(`No issues found associated with device ID: ${dto.deviceId}`);
     }
 
-      // Check if this symptom has ever been reported for this Incident.
+    // Symptom Duplication Check
     const isDuplicate = await queryRunner.manager.findOne(Symptom, {
       where: {
         content: dto.name,
@@ -52,41 +62,23 @@ async createAdvancedSymptom(dto: CreateSymptomDto) {
     });
 
     if (isDuplicate) {
-      throw new ConflictException('This symptom has existed in the system due to a malfunction of this device.');
+      throw new ConflictException('This symptom already exists for this device issue.');
     }
 
-    // STATION 1: Record symptom information
+    // STATION 1: Record Symptom
     const newSymptom = queryRunner.manager.create(Symptom, {
       content: dto.name,
       issue: { id: matchedIssue.id } as any, 
     });
-    
     const savedSymptom = await queryRunner.manager.save(Symptom, newSymptom);
 
-    // STATION 2: Call Local AI to break down text into a vector array of real numbers.
-    const embeddingVector = await this.aiService.generateEmbedding(`passage: ${dto.name}`);
+    // STATION 2: Saving a Vector using a Raw Query to enforce the correct ::vector type casting.
+    await queryRunner.query(
+      `INSERT INTO vectors (id, symptom_id, embedding) VALUES (gen_random_uuid(), $1, $2::vector)`,
+      [savedSymptom.id, vectorString]
+    );
 
-    const EXPECTED_DIMENSION = 768;
-
-    if (!embeddingVector || !Array.isArray(embeddingVector)) {
-      throw new InternalServerErrorException('The AI ​​model does not return a valid vector format.');
-    }
-
-    if (embeddingVector.length !== EXPECTED_DIMENSION) {
-    throw new InternalServerErrorException(
-      `Vector size error: The model returns ${embeddingVector.length} dimensions, but the system requires the correct ${EXPECTED_DIMENSION} dimensions.`
-      );
-    }
-
-    // STATION 3: Save the newly obtained vector array to the vectors table.
-    const newVector = queryRunner.manager.create(Vector, {
-      embedding: embeddingVector,
-      symptom: savedSymptom,
-    });
-
-    await queryRunner.manager.save(Vector, newVector);
-
-    // DEAL FINALIZED: Once everything is successful, commit.
+    // TRANSACTION CONFIRMATION
     await queryRunner.commitTransaction();
 
     return {
@@ -95,18 +87,17 @@ async createAdvancedSymptom(dto: CreateSymptomDto) {
     };
 
   } catch (error) {
-    // Cancel everything if any of the above errors occur.
     await queryRunner.rollbackTransaction();
     console.error('❌ Transaction error in SymptomsService:', error);
+
     if (error instanceof HttpException) {
       throw error;
     }
 
-    throw new BadGatewayException(
-      error instanceof Error ? error.message : 'An error occurred during symptom generation. The system has rolled back the data cleanly.'
+    throw new InternalServerErrorException(
+      error instanceof Error ? error.message : 'An error occurred during symptom generation.'
     );
   } finally {
-    // Unleash the connection
     await queryRunner.release();
   } 
 }
@@ -136,7 +127,8 @@ async createAdvancedSymptom(dto: CreateSymptomDto) {
 
   //  Scan the database with threshold filters.
   let dbResults: any[];
-  const SIMILARITY_THRESHOLD = 0.86; 
+  const SIMILARITY_THRESHOLD = dto.threshold ?? 0.86; 
+  const limitResults = dto.topK ?? 5;
   // Initialize dynamic parameter arrays
   const queryParams: any[] = [vectorString, SIMILARITY_THRESHOLD];
   // Initialize additional conditional statement strings
@@ -166,7 +158,7 @@ async createAdvancedSymptom(dto: CreateSymptomDto) {
       WHERE 1 - (v.embedding <=> $1::vector) >= $2      
       ${filterConditions} 
       ORDER BY v.embedding <=> $1::vector ASC
-      LIMIT 5
+      LIMIT ${limitResults}
     `, queryParams
     );
     if (dbResults && dbResults.length > 0) {
@@ -256,23 +248,68 @@ async createAdvancedSymptom(dto: CreateSymptomDto) {
     });
   }
   
-  create(createSymptomDto: CreateSymptomDto) {
-    return 'This action adds a new symptom';
+  async create(createSymptomDto: CreateSymptomDto) {
+    return this.createAdvancedSymptom(createSymptomDto);
   }
 
-  findAll() {
-    return `This action returns all symptoms`;
+  //Synchronize findAll with getAllSymptoms
+ async findAll(): Promise<Symptom[]> {
+    return this.getAllSymptoms();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} symptom`;
+  //Find a symptom by UUID
+  async findOne(id: string): Promise<Symptom> {
+    const symptom = await this.symptomRepository.findOne({
+      where: { id },
+      relations: ['issue'],
+    });
+
+    if (!symptom) {
+      throw new NotFoundException(`Symptom with ID ${id} not found`);
+    }
+
+    return symptom;
   }
 
-  update(id: number, updateSymptomDto: UpdateSymptomDto) {
-    return `This action updates a #${id} symptom`;
+  //Update symptoms (Automatically updates the vector if content changes)
+  async update(id: string, updateSymptomDto: UpdateSymptomDto) {
+    const symptom = await this.findOne(id);
+
+    // If the symptom name or content is updated, the embedding vector must be recalculated.
+    if (updateSymptomDto.name && updateSymptomDto.name !== symptom.content) {
+      symptom.content = updateSymptomDto.name;
+
+      // Create a new vector from AI
+      const embeddingVector = await this.aiService.generateEmbedding(`passage: ${updateSymptomDto.name}`);
+      const vectorString = `[${embeddingVector.join(',')}]`;
+
+      // Update vectors in the database
+      await this.dataSource.query(
+        `UPDATE vectors SET embedding = $1::vector WHERE symptom_id = $2`,
+        [vectorString, id]
+      );
+    }
+
+    const updatedSymptom = await this.symptomRepository.save(symptom);
+
+    return {
+      message: 'Updated symptom and vector successfully',
+      data: updatedSymptom,
+    };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} symptom`;
+  //Eliminate symptoms (completely eradicate the associated vector as well)
+  async remove(id: string) {
+    const symptom = await this.findOne(id);
+
+    // Delete the corresponding vector from the vectors table first.
+    await this.dataSource.query(`DELETE FROM vectors WHERE symptom_id = $1`, [id]);
+
+    // Delete symptom
+    await this.symptomRepository.remove(symptom);
+
+    return {
+      message: `Successfully removed symptom with ID: ${id}`,
+    };
   }
 }

@@ -17,6 +17,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   // This payload is the data decoded from the token.
   async validate(payload: any) {
     return { 
+      id: payload.sub,
       userId: payload.sub, 
       email: payload.email, 
       role: payload.role // The core card for RolesGuard to check permissions.

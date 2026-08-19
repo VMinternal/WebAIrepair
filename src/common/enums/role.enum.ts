@@ -3,8 +3,3 @@ export enum UserRole {
   TECHNICIAN = 'technician',
   USER = 'user',
 }
-
-export enum PostStatus {
-  DRAFT = 'draft',
-  PUBLISHED = 'published',
-}

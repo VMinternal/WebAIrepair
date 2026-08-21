@@ -23,7 +23,6 @@ export class PostsService {
   // CREATE NEW POST
   async create(createPostDto: CreatePostDto, authorId: string): Promise<Post> {
     const { tagIds, title, ...rest } = createPostDto;
-
     const slug = await this.generateUniqueSlug(title);
 
     let tags: Tag[] = [];
@@ -39,17 +38,21 @@ export class PostsService {
       tags,
     });
 
-    return await this.postRepository.save(newPost);
+    const savedPost = await this.postRepository.save(newPost);
+    // Returns article information along with author and tag details.
+    return this.findOne(savedPost.id);
   }
 
-  // Retrieve list of POST (pagination + search)
-  async findAll(query: {
-    page?: number;
-    limit?: number;
-    search?: string;
-    status?: PostStatus;
-    tagId?: string;
-  } = {}) {
+  // Retrieve list of articles (pagination + search)
+  async findAll(
+    query: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      status?: PostStatus;
+      tagId?: string;
+    } = {},
+  ) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Number(query.limit) || 10);
     const skip = (page - 1) * limit;
@@ -57,14 +60,7 @@ export class PostsService {
     const queryBuilder = this.postRepository
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.author', 'author')
-      .leftJoinAndSelect('post.tags', 'tags')
-      .select([
-        'post',
-        'author.id',
-        'author.full_Name',
-        'author.email',
-        'author.role', 
-      ]);
+      .leftJoinAndSelect('post.tags', 'tags');
 
     if (query.status) {
       queryBuilder.andWhere('post.status = :status', { status: query.status });
@@ -98,17 +94,25 @@ export class PostsService {
     };
   }
 
-  // POST DETAILS (BY ID OR SLUG)
-  async findOne(idOrSlug: string): Promise<Post> {
+  // VIEW ARTICLE DETAILS (SECURE & ACCURATE)
+ async findOne(idOrSlug: string): Promise<Post> {
     const isUuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         idOrSlug,
       );
 
-    const post = await this.postRepository.findOne({
-      where: isUuid ? { id: idOrSlug } : { slug: idOrSlug },
-      relations: ['author', 'tags'],
-    });
+    const queryBuilder = this.postRepository
+      .createQueryBuilder('post')
+      .leftJoinAndSelect('post.author', 'author')
+      .leftJoinAndSelect('post.tags', 'tags');
+
+    if (isUuid) {
+      queryBuilder.where('post.id = :idOrSlug', { idOrSlug });
+    } else {
+      queryBuilder.where('post.slug = :idOrSlug', { idOrSlug });
+    }
+
+    const post = await queryBuilder.getOne();
 
     if (!post) {
       throw new NotFoundException('Post not found');
@@ -117,7 +121,7 @@ export class PostsService {
     return post;
   }
 
-  // POST UPDATES
+  // ARTICLE UPDATES
   async update(
     id: string,
     updatePostDto: UpdatePostDto,
@@ -141,7 +145,9 @@ export class PostsService {
     }
 
     Object.assign(post, rest);
-    return await this.postRepository.save(post);
+    await this.postRepository.save(post);
+
+    return this.findOne(id);
   }
 
   // DELETE POST
@@ -156,7 +162,7 @@ export class PostsService {
     return { message: 'Post deleted successfully' };
   }
 
-  // SUPPORT FUNCTION: AUTOMATICALLY CREATE A UNIQUE SLUG
+  // Function to Automatically Generate Slugs
   private async generateUniqueSlug(title: string, currentPostId?: string): Promise<string> {
     const baseSlug = title
       .toLowerCase()

@@ -43,7 +43,7 @@ export class PostsController {
 
   // Admin views all posts (including drafts)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   @Get('admin/all')
   findAllForAdmin(
     @Query('page') page?: number,

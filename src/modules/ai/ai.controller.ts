@@ -13,7 +13,7 @@ export class AiController {
 
   //Retrieve Model Status & Vector DB Statistics (Admin Only)
   @Get('status')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN,UserRole.TECHNICIAN )
   async getStatus() {
     return this.aiService.getStatus();
   }

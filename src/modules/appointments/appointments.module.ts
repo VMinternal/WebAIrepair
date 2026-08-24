@@ -5,10 +5,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Appointment } from './entities/appointment.entity';
 import { Device } from '../devices/entities/device.entity';
 import { User } from '../users/entities/user.entity';
+import { Issue } from '../issues/entities/issue.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Appointment, Device, User])],
+  imports: [TypeOrmModule.forFeature([Appointment, Device, User, Issue ])],
   controllers: [AppointmentsController],
   providers: [AppointmentsService],
+  exports: [AppointmentsService],
 })
 export class AppointmentsModule {}

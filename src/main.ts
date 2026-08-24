@@ -6,14 +6,22 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Configure global validation for the API.
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  //Enable CORS here to allow Next.js (port 3000) to call it.
+  //Enable CORS here to allow Next.js (port 8000) to call it.
   app.enableCors({
-    origin: 'http://localhost:8001', 
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-    credentials: true, // Allow sending cookies/tokens if you plan to use them for authentication later.
-  });
+  // Allow all dev ports (3000, 8001, etc.) to send requests to the backend.
+  origin: true, 
+  
+  // Add OPTIONS support for Preflight Request checks.
+  methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS', 
+  
+  // Allow sending cookies or tokens via the Auth Header.
+  credentials: true, 
+  
+  // MANDATORY: Declare the headers allowed to be sent
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
+});
 
   await app.listen(8000); 
 }

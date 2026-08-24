@@ -35,6 +35,15 @@ export class Appointment {
   @Column({ name: 'technician_id', type: 'uuid', nullable: true })
   technicianId: string;
 
+  @Column({ name: 'tech_notes', type: 'text', nullable: true })
+  techNotes?: string;
+
+  @Column({ name: 'used_parts', type: 'simple-array', nullable: true })
+  usedParts?: string[];
+
+  @Column({ name: 'images', type: 'simple-array', nullable: true })
+  images?: string[];
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp with time zone' })
   createdAt: Date;
 

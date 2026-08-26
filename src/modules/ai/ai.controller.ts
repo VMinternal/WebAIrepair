@@ -7,9 +7,14 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserRole } from 'src/common/enums/role.enum';
 
 @Controller('ai')
-@UseGuards(JwtAuthGuard, RolesGuard) // Authentication required for all APIs.
 export class AiController {
   constructor(private readonly aiService: AiService) {}
+
+   @Post('chat')
+  async chat(@Body('message') message: string) {
+    const reply = await this.aiService.generateDiagnosticReply(message);
+    return { reply };
+  }
 
   //Retrieve Model Status & Vector DB Statistics (Admin Only)
   @Get('status')
@@ -31,6 +36,8 @@ export class AiController {
   async reindexAll() {
     return this.aiService.reindexAll();
   }
+
+ 
 
   //AI-based testing/diagnostic lookup (Accessible to both Admin and Tech)
   @Post('test-search')

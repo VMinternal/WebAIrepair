@@ -97,4 +97,9 @@ export class UpdateTechReportDto {
   @IsArray()
   @IsString({ each: true })
   images?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalPrice?: number;
 }

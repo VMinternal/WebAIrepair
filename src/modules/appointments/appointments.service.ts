@@ -27,6 +27,9 @@ export class AppointmentsService {
     @InjectRepository(Device)
     private readonly deviceRepository: Repository<Device>,
 
+    @InjectRepository(Issue)
+    private readonly issueRepository: Repository<Issue>,
+
     private dataSource: DataSource,
   ) {}
 
@@ -48,6 +51,9 @@ export class AppointmentsService {
     createAppointmentDto: CreateAppointmentDto,
     userId?: string,
   ): Promise<Appointment> {
+    // Initialize estimated price from DTO or default to 0
+    let estimatedPrice = createAppointmentDto.totalPrice || 0;
+
     const modelName = createAppointmentDto.deviceModel;
     let foundDevice: Device | null = null;
 
@@ -61,6 +67,25 @@ export class AppointmentsService {
       }
     }
 
+    // Automatically calculate estimated price from associated parts if not provided
+    if (!estimatedPrice && createAppointmentDto.issueId) {
+      try {
+        const foundIssue = await this.issueRepository.findOne({
+          where: { id: createAppointmentDto.issueId },
+          relations: ['parts'], // Load Many-to-Many parts relation
+        });
+
+        if (foundIssue && foundIssue.parts && foundIssue.parts.length > 0) {
+          estimatedPrice = foundIssue.parts.reduce((total, part) => {
+            const partPrice = Number(part.price) || 0;
+            return total + partPrice;
+          }, 0);
+        }
+      } catch (dbError) {
+        console.error('Issue search error:', dbError);
+      }
+    }
+
     const newAppointment = this.appointmentRepository.create({
       customerName: createAppointmentDto.customerName,
       phone: createAppointmentDto.phone,
@@ -71,7 +96,7 @@ export class AppointmentsService {
         : undefined,
       issueId: createAppointmentDto.issueId,
       issueDescription: createAppointmentDto.issueDescription,
-      totalPrice: createAppointmentDto.totalPrice || 0,
+      totalPrice: estimatedPrice,
       appointmentDate: createAppointmentDto.appointmentDate
         ? new Date(createAppointmentDto.appointmentDate)
         : new Date(),
@@ -222,6 +247,7 @@ export class AppointmentsService {
       techNotes: dto.techNotes,
       ...(dto.usedParts && { usedParts: dto.usedParts }),
       ...(dto.images && { images: dto.images }),
+      ...(dto.totalPrice !== undefined && { totalPrice: dto.totalPrice }),
     });
 
     return await this.appointmentRepository.save(appointment);
@@ -295,7 +321,7 @@ export class AppointmentsService {
     const { deviceId, issueId, appointmentDate, ...remainingData } =
       updateAppointmentDto;
 
-    if (deviceId) {
+    if (deviceId) { 
       const deviceExists = await this.dataSource
         .getRepository(Device)
         .findOneBy({ id: deviceId });

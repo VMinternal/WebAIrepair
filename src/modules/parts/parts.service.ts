@@ -97,7 +97,7 @@ export class PartsService {
     });
 
     if (!part) {
-      throw new NotFoundException(`Linh kiện với ID ${id} không tồn tại`);
+      throw new NotFoundException(`Part with ID ${id} does not exist.`);
     }
 
     return part;
@@ -117,7 +117,7 @@ export class PartsService {
     });
 
     if (!part) {
-      throw new NotFoundException(`Linh kiện với ID ${id} không tồn tại`);
+      throw new NotFoundException(`Part with ID ${id} does not exist.`);
     }
 
     // Update the list of supported devices

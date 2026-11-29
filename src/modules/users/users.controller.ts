@@ -23,7 +23,7 @@ export class UsersController {
   }
 
   /**
-   * 🔒 GET USER LIST (Only Admins are allowed - Supports Filter, Search & Pagination)
+   * GET USER LIST (Only Admins are allowed - Supports Filter, Search & Pagination)
    * GET /users?role=TECHNICIAN&search=khang&page=1&limit=10
    */
   @Get()

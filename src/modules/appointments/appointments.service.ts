@@ -354,12 +354,7 @@ export class AppointmentsService {
   // Delete / Cancel appointment
   async remove(id: string): Promise<{ message: string }> {
     const appointment = await this.findOne(id);
-    if (appointment.status === AppointmentStatus.COMPLETED) {
-      throw new BadRequestException(
-        'Completed appointments cannot be deleted.',
-      );
-    }
-    if (appointment.status === AppointmentStatus.IN_PROGRESS) {
+     if (appointment.status === AppointmentStatus.IN_PROGRESS) {
       throw new BadRequestException(
         'Appointments currently in progress cannot be cancelled.',
       );

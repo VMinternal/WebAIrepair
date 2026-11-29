@@ -70,10 +70,11 @@ export class DevicesService {
     return {
       data,
       meta: {
-        total,
-        page,
-        limit,
+       totalItems: total,
+        itemCount: data.length,
+        itemsPerPage: Number(limit),
         totalPages: Math.ceil(total / limit),
+        currentPage: Number(page),
       },
     };
   }

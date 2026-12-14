@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
-import { AiService } from './ai.service';
+import { AiService, ChatHistoryItem } from './ai.service';
 import { TestSearchDto } from './dto/test-search.dto';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -10,15 +10,21 @@ import { UserRole } from 'src/common/enums/role.enum';
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 
-   @Post('chat')
-  async chat(@Body('message') message: string) {
-    const reply = await this.aiService.generateDiagnosticReply(message);
+  @Post('chat')
+  async chat(
+    @Body('message') message: string,
+    @Body('history') history?: ChatHistoryItem[],
+  ) {
+    const reply = await this.aiService.generateDiagnosticReply(
+      message,
+      Array.isArray(history) ? history : [],
+    );
     return { reply };
   }
 
-  //Retrieve Model Status & Vector DB Statistics (Admin Only)
+  // Retrieve Model Status & Vector DB Statistics (Admin & Technician)
   @Get('status')
-  @Roles(UserRole.ADMIN,UserRole.TECHNICIAN )
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   async getStatus() {
     return this.aiService.getStatus();
   }
@@ -30,16 +36,14 @@ export class AiController {
     return this.aiService.syncMissingEmbeddings();
   }
 
-  //Re-index the entire Vectors table (Admin only)
+  // Re-index the entire Vectors table (Admin only)
   @Post('reindex')
   @Roles(UserRole.ADMIN)
   async reindexAll() {
     return this.aiService.reindexAll();
   }
 
- 
-
-  //AI-based testing/diagnostic lookup (Accessible to both Admin and Tech)
+  // AI-based testing/diagnostic lookup (Accessible to both Admin and Tech)
   @Post('test-search')
   @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   async testSearch(@Body() dto: TestSearchDto) {

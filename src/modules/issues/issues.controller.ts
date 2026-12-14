@@ -80,7 +80,7 @@ export class IssuesController {
 
   // Delete Issue
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   @Delete(':id')
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.issuesService.remove(id);

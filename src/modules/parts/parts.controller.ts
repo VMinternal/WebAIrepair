@@ -65,7 +65,7 @@ export class PartsController {
   // Delete Part - Login & Admin Rights Required
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.partsService.remove(id);
   }

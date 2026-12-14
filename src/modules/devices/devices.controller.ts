@@ -14,7 +14,7 @@ export class DevicesController {
   constructor(private readonly devicesService: DevicesService) {}
 
   @Post()
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() createDeviceDto: CreateDeviceDto) {
     return await this.devicesService.create(createDeviceDto);
@@ -45,7 +45,7 @@ export class DevicesController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.TECHNICIAN)
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     return await this.devicesService.remove(id);

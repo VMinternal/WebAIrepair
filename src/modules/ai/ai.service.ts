@@ -369,6 +369,36 @@ export class AiService implements OnModuleInit {
             .map((item) => item.content.trim())
         : [];
 
+    // Strict domain scope guardrail: evaluate BEFORE vector search so semantic embeddings cannot bypass domain lock
+    const repairDomainEnglishPattern =
+      /\b(phone|smartphone|mobile|iphone|ipad|samsung|galaxy|pixel|xiaomi|redmi|oppo|vivo|realme|oneplus|huawei|sony|nokia|asus|rog|battery|pin|screen|display|oled|lcd|charging|charger|port|usb|camera|lens|speaker|earpiece|audio|sound|muffled|crackling|mic|microphone|button|power|volume|water|liquid|drop|crack|cracked|broken|glass|hinge|motherboard|ic|wifi|bluetooth|signal|sim|software|update|reset|backup|data|repair|fix|replace|replacement|part|parts|price|cost|quote|warranty|appointment|book|schedule|track|status|diagnostic|issue|problem|symptom|error|overheat|swollen|smoke|spark|webai)\b/i;
+
+    const repairDomainUnicodePattern =
+      /\u0111i\u1ec7n tho\u1ea1i|m\u00e1y|m\u00e0n h\u00ecnh|s\u1ea1c|c\u00e1p|loa|n\u00fat|ngu\u1ed3n|v\u00e0o n\u01b0\u1edbc|r\u01a1i|v\u1ee1|n\u1ee9t|k\u00ednh|b\u1ea3n l\u1ec1|s\u00f3ng|ph\u1ea7n m\u1ec1m|d\u1eef li\u1ec7u|s\u1eeda|thay|linh ki\u1ec7n|gi\u00e1|bao nhi\u00eau|b\u1ea3o h\u00e0nh|\u0111\u1eb7t l\u1ecbch|ki\u1ec3m tra|l\u1ed7i|h\u1ecfng|h\u01b0|chai|ph\u1ed3ng|n\u00f3ng|li\u1ec7t|lo\u1ea1n|s\u1ecdc|\u0111\u1ed1m|t\u1eaft ngu\u1ed3n|kh\u1edfi \u0111\u1ed9ng|t\u01b0 v\u1ea5n/i;
+
+    const isGreetingOnly =
+      /^(hi|hello|hey|good morning|good afternoon|good evening|alo|\u0078\u0069\u006e ch\u00e0o|ch\u00e0o|ch\u00e0o b\u1ea1n)[!?. ]*$/i.test(
+        cleanMessage,
+      );
+
+    const hasDomainInCurrentMessage =
+      isGreetingOnly ||
+      isSafetyHazard ||
+      isGeneralCatalogQuestion ||
+      repairDomainEnglishPattern.test(cleanMessage) ||
+      repairDomainUnicodePattern.test(cleanMessage);
+
+    const isShortContextualFollowUp =
+      priorUserMessages.length > 0 &&
+      cleanMessage.split(/\s+/).length <= 8 &&
+      (repairDomainEnglishPattern.test(priorUserMessages.join(' ')) ||
+        repairDomainUnicodePattern.test(priorUserMessages.join(' ')));
+
+    if (!hasDomainInCurrentMessage && !isShortContextualFollowUp) {
+      this.logger.warn(`Blocked off-topic query outside WebAI Repair domain: "${cleanMessage}"`);
+      return 'Sorry, I am the dedicated AI Smartphone Diagnostic & Repair Assistant for **WebAI Repair**, so I can only assist with mobile device issues, spare parts, repair quotes, and service appointments. Please share your phone model or hardware issue if you need technical help!';
+    }
+
     const contextualSearchQuery =
       priorUserMessages.length > 0
         ? `${priorUserMessages.join(' ')} ${cleanMessage}`
@@ -380,31 +410,6 @@ export class AiService implements OnModuleInit {
       : '';
 
     const hasMatches = searchResult.matches && searchResult.matches.length > 0;
-
-    // Strict domain scope guardrail: ensure query relates to mobile devices, repair, or basic greeting
-    const repairDomainEnglishPattern =
-      /\b(phone|smartphone|mobile|iphone|ipad|samsung|galaxy|pixel|xiaomi|redmi|oppo|vivo|realme|oneplus|huawei|sony|nokia|asus|rog|battery|pin|screen|display|oled|lcd|charging|charger|port|usb|camera|speaker|mic|microphone|button|power|water|liquid|drop|crack|cracked|broken|glass|hinge|motherboard|ic|wifi|bluetooth|signal|sim|software|update|reset|backup|data|repair|fix|replace|replacement|price|cost|quote|warranty|appointment|book|schedule|track|status|diagnostic|issue|problem|symptom|error|overheat|swollen|webai)\b/i;
-
-    const repairDomainUnicodePattern =
-      /\u0111i\u1ec7n tho\u1ea1i|m\u00e1y|m\u00e0n h\u00ecnh|s\u1ea1c|c\u00e1p|loa|n\u00fat|ngu\u1ed3n|v\u00e0o n\u01b0\u1edbc|r\u01a1i|v\u1ee1|n\u1ee9t|k\u00ednh|b\u1ea3n l\u1ec1|s\u00f3ng|ph\u1ea7n m\u1ec1m|d\u1eef li\u1ec7u|s\u1eeda|thay|gi\u00e1|bao nhi\u00eau|b\u1ea3o h\u00e0nh|\u0111\u1eb7t l\u1ecbch|ki\u1ec3m tra|l\u1ed7i|h\u1ecfng|h\u01b0|chai|ph\u1ed3ng|n\u00f3ng|li\u1ec7t|lo\u1ea1n|s\u1ecdc|\u0111\u1ed1m|t\u1eaft ngu\u1ed3n|kh\u1edfi \u0111\u1ed9ng|t\u01b0 v\u1ea5n/i;
-
-    const isGreetingOnly =
-      /^(hi|hello|hey|good morning|good afternoon|good evening|alo|\u0078\u0069\u006e ch\u00e0o|ch\u00e0o|ch\u00e0o b\u1ea1n)[!?. ]*$/i.test(
-        cleanMessage,
-      );
-
-    const combinedConversationText = `${priorUserMessages.join(' ')} ${cleanMessage}`;
-    const isWithinDomain =
-      isGreetingOnly ||
-      hasMatches ||
-      isGeneralCatalogQuestion ||
-      repairDomainEnglishPattern.test(combinedConversationText) ||
-      repairDomainUnicodePattern.test(combinedConversationText);
-
-    if (!isWithinDomain) {
-      this.logger.warn(`Blocked off-topic query outside WebAI Repair domain: "${cleanMessage}"`);
-      return 'Sorry, I am the dedicated AI Smartphone Diagnostic & Repair Assistant for **WebAI Repair**, so I can only assist with mobile device issues, spare parts, repair quotes, and service appointments. Please share your phone model or hardware issue if you need technical help!';
-    }
 
     // Verified price is TRUE only if an exact device match exists in RAG OR user asked a general catalog list query
     const hasVerifiedRagPrice =
